@@ -417,60 +417,53 @@ export default class DevilsDice extends (GameGui as any) {
         // Players with 0 dice can only use Imp's Set or Satan's Steal
         const hasDice = currentPlayerDiceCount > 0;
 
-        // Icons for action descriptions
-        const skullIcon = `<img src="${g_gamethemeurl}img/SkullToken1.png" alt="Skull" class="skull-token-icon" />`;
-        const dieIcon = '🎲';     // Die emoji
-
+        // Hotspots over the action-name column of img/quick-rules-2026.png (1890x1217).
+        // Rows are the chart's row bands; x spans the board edge (71px) to the chalk divider (680px).
         const actions = [
-            {id: 'raiseHell', label: _('Raise Hell'), icon: 'flame_icon.svg', handler: 'onRaiseHell', enabled: canDeclareAction && hasDice, requiresCost: false, requiresDice: true, cost: '', description: `Gain 1 ${skullIcon} & Reroll`},
-            {id: 'harvestSkulls', label: _('Harvest Skulls'), icon: 'skull_icon.svg', handler: 'onHarvestSkulls', enabled: canDeclareAction && hasDice, requiresCost: false, requiresDice: true, cost: '', description: `Gain 2 ${skullIcon}`},
-            {id: 'extort', label: _('Extort'), icon: 'trident_icon.svg', handler: 'onExtort', enabled: canDeclareAction && hasDice, requiresCost: false, requiresDice: true, cost: '', description: `Steal 3 ${skullIcon}`},
-            {id: 'reapSoul', label: _('Reap Soul'), icon: 'scythe_icon.svg', handler: 'onReapSoul', enabled: canDeclareAction && hasDice && currentPlayerTokens >= 2, requiresCost: true, requiresDice: true, hasEnoughTokens: currentPlayerTokens >= 2, cost: `Pay 2 ${skullIcon}`, description: `Steal 1 ${dieIcon}`},
-            {id: 'pentagram', label: _('Pentagram'), icon: 'pentagram_icon.svg', handler: 'onPentagram', enabled: canDeclareAction && hasDice, requiresCost: false, requiresDice: true, cost: '', description: `Reroll Satan Pool`},
-            {id: 'impsSet', label: _("Imp's Set"), icon: 'imp_icon.svg', handler: 'onImpsSet', enabled: canDeclareAction, requiresCost: false, requiresDice: false, cost: '', description: `Gain 1 ${dieIcon}`},
-            {id: 'satansSteal', label: _("Satan's Steal"), icon: 'satanssteal.png', handler: 'onSatansSteal', enabled: canDeclareAction && currentPlayerTokens >= 6, requiresCost: true, requiresDice: false, hasEnoughTokens: currentPlayerTokens >= 6, cost: `Pay 6 ${skullIcon}`, description: `Steal 1 ${dieIcon}`},
+            {id: 'harvestSkulls', label: _('Harvest Skulls'), handler: 'onHarvestSkulls', top: 180, bottom: 296, requiresDice: true, cost: 0},
+            {id: 'extort', label: _('Extort'), handler: 'onExtort', top: 296, bottom: 420, requiresDice: true, cost: 0},
+            {id: 'reapSoul', label: _('Reap Soul'), handler: 'onReapSoul', top: 420, bottom: 545, requiresDice: true, cost: 2},
+            {id: 'raiseHell', label: _('Raise Hell'), handler: 'onRaiseHell', top: 545, bottom: 669, requiresDice: true, cost: 0},
+            {id: 'pentagram', label: _('Pentagram'), handler: 'onPentagram', top: 669, bottom: 793, requiresDice: true, cost: 0},
+            {id: 'impsSet', label: _("Imp's Set"), handler: 'onImpsSet', top: 793, bottom: 918, requiresDice: false, cost: 0},
+            {id: 'satansSteal', label: _("Satan's Steal"), handler: 'onSatansSteal', top: 918, bottom: 1085, requiresDice: false, cost: 6},
         ];
+        const IMG_W = 1890;
+        const IMG_H = 1217;
+        const COL_LEFT = 71;
+        const COL_RIGHT = 680;
+        const pct = (v: number, total: number) => `${((v / total) * 100).toFixed(3)}%`;
 
         const actionIconsContainer = dom.byId('action-icons');
         if (!actionIconsContainer) return;
 
-        // Clear existing content
+        // Clear existing hotspots (the chart image itself is static markup)
         actionIconsContainer.innerHTML = '';
 
         actions.forEach((action) => {
             const buttonId = `${action.id}_icon_btn`;
 
-            // Determine disabled state and lock icon
-            // Show lock icon and grayed out for:
-            // 1. Cost-based actions where player doesn't have enough tokens
-            // 2. Dice-requiring actions where player has no dice
-            const insufficientTokens = action.requiresCost && !action.hasEnoughTokens;
+            // Locked (grayed out + lock icon) when the player can't afford it or has no dice for it
+            const insufficientTokens = currentPlayerTokens < action.cost;
             const noDice = action.requiresDice && !hasDice;
             const isLocked = insufficientTokens || noDice;
-            const disabledClass = action.enabled ? '' : 'disabled';
-            const lockedClass = isLocked ? 'insufficient-tokens' : '';
-            const lockIcon = isLocked ? '<span class="lock-icon">🔒</span>' : '';
-
-            // Show icon for all actions
-            const iconHTML = `<img src="${g_gamethemeurl}img/${action.icon}" alt="${action.label}" class="action-icon" />`;
+            const enabled = canDeclareAction && !isLocked;
+            const classes = ['action-hotspot', enabled ? '' : 'disabled', isLocked ? 'locked' : ''].join(' ');
+            const style =
+                `left:${pct(COL_LEFT, IMG_W)};width:${pct(COL_RIGHT - COL_LEFT, IMG_W)};` +
+                `top:${pct(action.top, IMG_H)};height:${pct(action.bottom - action.top, IMG_H)};`;
 
             const buttonHTML = `
-                <button id="${buttonId}" class="action-icon-btn ${disabledClass} ${lockedClass}">
-                    ${lockIcon}
-                    ${iconHTML}
-                    <div class="action-content">
-                        <div class="action-label">${action.label}</div>
-                        ${action.cost ? `<div class="action-cost">${action.cost}</div>` : ''}
-                        <div class="action-description">${action.description}</div>
-                    </div>
+                <button type="button" id="${buttonId}" class="${classes}" style="${style}"
+                        aria-label="${action.label}" title="${action.label}" ${enabled ? '' : 'aria-disabled="true"'}>
+                    ${isLocked ? '<span class="lock-icon" aria-hidden="true">🔒</span>' : ''}
                 </button>
             `;
 
             actionIconsContainer.insertAdjacentHTML('beforeend', buttonHTML);
 
-            // Add click handler
             const button = dom.byId(buttonId);
-            if (button && action.enabled) {
+            if (button && enabled) {
                 button.addEventListener('click', () => {
                     this[action.handler]();
                 });
@@ -1241,8 +1234,11 @@ export default class DevilsDice extends (GameGui as any) {
         // Build action panel HTML
         const actionPanelHTML = `
             <div id="myactions">
-                <div class="actionrowhead"><span>${_('Actions on your turn')}:</span></div>
-                <div id="action-icons"></div>
+                <div class="quick-rules">
+                    <img src="${g_gamethemeurl}img/quick-rules-2026.png" class="quick-rules-img"
+                         alt="${_('Actions on your turn')}" draggable="false" />
+                    <div id="action-icons"></div>
+                </div>
             </div>
         `;
 

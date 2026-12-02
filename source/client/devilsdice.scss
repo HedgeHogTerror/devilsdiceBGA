@@ -33,34 +33,31 @@ $pool-slots: (
     align-items: flex-start;
 }
 
-/* Action panel on left side - always visible */
+/* Action panel: the quick rules chart, with clickable hotspots over each action name */
 #myactions {
-    width: 240px;
-    min-width: 240px;
-    background: #000000;
-    border-radius: 12px;
-    padding: 15px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    flex: 0 0 min(560px, 42%);
     position: sticky;
     top: 20px;
-    max-height: calc(100vh - 150px);
-    overflow-y: auto;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
 
-    .actionrowhead {
-        font-size: 16px;
-        font-weight: bold;
-        color: #ffffff;
-        margin-bottom: 12px;
-        padding-bottom: 8px;
-        border-bottom: 2px solid #ffffff;
-        text-align: center;
+.quick-rules {
+    position: relative;
+    line-height: 0;
+
+    .quick-rules-img {
+        display: block;
+        width: 100%;
+        height: auto;
+        user-select: none;
     }
 }
 
 #action-icons {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    position: absolute;
+    inset: 0;
 }
 
 /* Circle container wrapper */
@@ -388,127 +385,46 @@ $pool-slots: (
     }
 }
 
-/* Action icon buttons */
-.action-icon-btn {
-    position: relative;
+/* Clickable hotspots over the action-name column of the quick rules chart */
+.action-hotspot {
+    position: absolute;
     display: flex;
-    flex-direction: row;
     align-items: center;
-    justify-content: flex-start;
-    min-height: 50px;
-    max-height: 60px;
-    padding: 8px 10px;
-    background: #3a3a3a;
-    border: 2px solid #ffffff;
-    border-radius: 8px;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
     cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    overflow: visible;
-    gap: 10px;
+    transition: background-color 0.15s ease;
 
-    &:hover:not(.disabled) {
-        background: #4a4a4a;
-        transform: translateX(5px);
-        box-shadow: 0 4px 12px rgba(255, 255, 255, 0.3);
-        border-color: #ffffff;
+    &:hover:not(.disabled),
+    &:focus-visible:not(.disabled) {
+        background: rgba(255, 255, 255, 0.2);
     }
 
-    &:active:not(.disabled) {
-        transform: translateX(3px) scale(0.98);
+    &:focus-visible {
+        outline: 2px solid #ffffff;
+        outline-offset: -2px;
     }
 
-    // Disabled state - keep normal appearance but disable interaction
+    // Not your turn: no hover, no click, chart shown as-is
     &.disabled {
         cursor: default;
-        // Keep all visual styling the same as enabled state
-        // No opacity, grayscale, or color changes
-        // Just disable pointer events on hover
     }
 
-    // Insufficient tokens state - show grayed out with lock icon
-    &.insufficient-tokens {
+    // Can't afford it / no dice for it: grayed-out cover with a lock
+    &.locked {
         cursor: not-allowed;
-        opacity: 0.7;
-        background: #2a2a2a;
-        border-color: #666666;
-        filter: grayscale(100%);
-
-        // Diagonal stripe pattern
-        &::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(0, 0, 0, 0.3) 10px, rgba(0, 0, 0, 0.3) 20px);
-            border-radius: 6px;
-            pointer-events: none;
-        }
-
-        .action-icon {
-            opacity: 0.5;
-        }
-
-        .action-label {
-            color: #999999;
-        }
-
-        .action-description {
-            color: #777777;
-        }
+        background: repeating-linear-gradient(45deg, rgba(40, 40, 40, 0.75), rgba(40, 40, 40, 0.75) 10px, rgba(20, 20, 20, 0.75) 10px, rgba(20, 20, 20, 0.75) 20px);
+        backdrop-filter: grayscale(100%);
     }
 
     .lock-icon {
-        position: absolute;
-        top: 4px;
-        right: 4px;
-        font-size: 14px;
-        z-index: 10;
-        opacity: 0.7;
-    }
-
-    .action-icon {
-        width: 32px;
-        height: 32px;
-        min-width: 32px;
-        object-fit: contain;
-        transition: transform 0.2s ease;
-        flex-shrink: 0;
-    }
-
-    &:hover:not(.disabled) .action-icon {
-        transform: scale(1.1);
-    }
-
-    .action-content {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        gap: 2px;
-        flex: 1;
-        min-width: 0;
-    }
-
-    .action-label {
-        font-size: 12px;
-        font-weight: bold;
-        color: #ffffff;
-        line-height: 1.2;
-    }
-
-    .action-cost {
-        font-size: 10px;
-        color: #ffffff;
-        font-weight: bold;
-        line-height: 1;
-    }
-
-    .action-description {
-        font-size: 9px;
-        color: #cccccc;
-        line-height: 1.2;
+        font-size: clamp(16px, 3vw, 26px);
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+        pointer-events: none;
     }
 }
 
@@ -760,41 +676,9 @@ $pool-slots: (
 
     #myactions {
         width: 100%;
+        max-width: 560px;
         position: static;
-        max-height: none;
-        padding: 15px;
-    }
-
-    #action-icons {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 8px;
-
-        .action-icon-btn {
-            min-height: 45px;
-            max-height: 55px;
-            padding: 6px 8px;
-
-            .action-icon {
-                width: 24px;
-                height: 24px;
-                min-width: 24px;
-            }
-
-            .action-content {
-                .action-label {
-                    font-size: 10px;
-                }
-
-                .action-cost {
-                    font-size: 9px;
-                }
-
-                .action-description {
-                    font-size: 8px;
-                }
-            }
-        }
+        margin: 0 auto;
     }
 
     #circle-wrapper {
