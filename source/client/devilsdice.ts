@@ -521,10 +521,18 @@ export default class DevilsDice extends (GameGui as any) {
     }
 
     /**
-     * Dice overflow: make the six symbol circles on Satan's pool board clickable, so the player
-     * picks the face directly on the board (BGA guideline: act on board components, not the action bar)
+     * Dice overflow: the player picks the face for the extra die directly on Satan's pool board
      */
     private addDiceOverflowButtons(): void {
+        this.showPoolFacePicker((face) => this['bgaPerformAction']('chooseDiceOverflowFace', {face}));
+    }
+
+    /**
+     * Make the six symbol circles on Satan's pool board clickable, so the player picks a face
+     * directly on the board (BGA guideline: act on board components, not the action bar).
+     * Shared by dice overflow and Satan's Steal. `submit` sends the action for the chosen face.
+     */
+    private showPoolFacePicker(submit: (face: string) => unknown): void {
         this.hideDiceOverflowDialog();
 
         const deck = dom.byId('satans-pool-deck');
@@ -558,7 +566,7 @@ export default class DevilsDice extends (GameGui as any) {
 
                 // Prevent double submits; re-enable if the server rejects the action
                 dialog.querySelectorAll<HTMLButtonElement>('.overflow-face-btn').forEach((b) => (b.disabled = true));
-                Promise.resolve(this['bgaPerformAction']('chooseDiceOverflowFace', {face}))
+                Promise.resolve(submit(face))
                     .then(() => this.hideDiceOverflowDialog())
                     .catch(() => {
                         dialog.querySelectorAll<HTMLButtonElement>('.overflow-face-btn').forEach((b) => (b.disabled = false));
@@ -573,6 +581,11 @@ export default class DevilsDice extends (GameGui as any) {
     }
 
     private leavingState_chooseDiceOverflowFace(): void {
+        this.hideDiceOverflowDialog();
+    }
+
+    // Satan's Steal picks its pool face during playerTurn
+    private leavingState_playerTurn(): void {
         this.hideDiceOverflowDialog();
     }
 
@@ -706,33 +719,21 @@ export default class DevilsDice extends (GameGui as any) {
         });
     }
 
+    /** Satan's Steal into the pool: the face is chosen on Satan's pool board, like dice overflow */
     private showFaceSelection(targetPlayerId: number): void {
-        // Clear existing action buttons
         this['removeActionButtons']();
 
-        // Add face selection buttons
-        const faces = [
-            {id: 'flame', label: _('Flame'), icon: '🔥'},
-            {id: 'skull', label: _('Skull'), icon: '💀'},
-            {id: 'trident', label: _('Trident'), icon: '🔱'},
-            {id: 'scythe', label: _('Scythe'), icon: '⚰️'},
-            {id: 'pentagram', label: _('Pentagram'), icon: '⭐'},
-            {id: 'imp', label: _('Imp'), icon: '👹'},
-        ];
+        this.showPoolFacePicker((face) =>
+            this['bgaPerformAction']('satansSteal', {
+                targetPlayerId: targetPlayerId,
+                putInPool: true,
+                poolFace: face,
+            })
+        );
 
-        faces.forEach((face) => {
-            this['addActionButton'](`face_${face.id}_btn`, `${face.icon} ${face.label}`, () => {
-                // This is the final decision - execute Satan's Steal with all parameters
-                this['bgaPerformAction']('satansSteal', {
-                    targetPlayerId: targetPlayerId,
-                    putInPool: true,
-                    poolFace: face.id,
-                });
-            });
-        });
-
-        // Add a back button to return to the main decision
+        // Back out of placing the die (the picker on the board is removed)
         this['addActionButton']('back_btn', _('← Back'), () => {
+            this.hideDiceOverflowDialog();
             this.showSatansStealDecision(targetPlayerId);
         });
     }
@@ -1535,7 +1536,7 @@ export default class DevilsDice extends (GameGui as any) {
 
             // Gather the dice into a compact grid in the middle of the board while they tumble
             const firstDie = diceElements[diceIds[0] || ''];
-            const spacing = (firstDie?.offsetWidth || 35) + 3;
+            const spacing = (firstDie?.offsetWidth || 50) + 3;
             const cols = Math.ceil(Math.sqrt(diceIds.length));
             const rows = Math.ceil(diceIds.length / cols);
             diceIds.forEach((diceId, index) => {
