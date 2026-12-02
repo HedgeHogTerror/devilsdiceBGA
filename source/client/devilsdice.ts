@@ -250,7 +250,7 @@ export default class DevilsDice extends (GameGui as any) {
 
                 if (!isActionPlayer) {
                     console.log('✅ Player is NOT action player - showing challenge buttons');
-                    this.addChallengeButtons();
+                    this.addChallengeButtons(args);
                 } else {
                     console.log('❌ Player IS action player - NOT showing challenge buttons');
                 }
@@ -503,7 +503,7 @@ export default class DevilsDice extends (GameGui as any) {
         this.createActionPanel();
     }
 
-    private addChallengeButtons(): void {
+    private addChallengeButtons(args: any): void {
         console.log('🚨 addChallengeButtons: ADDING CHALLENGE BUTTONS TO UI');
         console.log('🚨 Current player:', this['player_id']);
         console.log('🚨 Stack trace:', new Error().stack);
@@ -522,10 +522,29 @@ export default class DevilsDice extends (GameGui as any) {
             return;
         }
 
-        this['addActionButton']('challenge_btn', _('Challenge'), 'onChallenge');
-        this['addActionButton']('pass_btn', _('Pass'), 'onPass');
+        // "I challenge your <claimed die face>" - falls back to the action name if the face is unknown
+        const stateArgs = args?.args ?? args;
+        const claimedFace = this.getClaimedFace(Number(stateArgs?.action_id));
+        const claim = claimedFace
+            ? `<span class="die my-die button-die" data-face="${claimedFace}">${this.getDiceSymbol(claimedFace)}</span>`
+            : _(stateArgs?.action_name ?? '');
+        this['addActionButton']('challenge_btn', _('I challenge your ${claim}').replace('${claim}', claim), 'onChallenge');
+        this['addActionButton']('pass_btn', _('I Pass'), 'onPass');
 
         console.log('🚨 Challenge buttons added successfully');
+    }
+
+    /** Die face a player claims by declaring an action (server Actions ids) */
+    private getClaimedFace(actionId: number): string | null {
+        const faces: Record<number, string> = {
+            1: 'flame', // Raise Hell
+            2: 'skull', // Harvest Skulls
+            3: 'trident', // Extort
+            4: 'scythe', // Reap Soul
+            5: 'pentagram', // Pentagram
+            6: 'imp', // Imp's Set
+        };
+        return faces[actionId] ?? null;
     }
 
     private addBlockButtons(): void {

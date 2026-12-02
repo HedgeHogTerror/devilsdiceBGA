@@ -828,3 +828,23 @@ $pool-slots: (
         display: block;
     }
 }
+
+/* Small die face shown inline in action-bar buttons ("I challenge the <die>") */
+.die.button-die {
+    display: inline-flex;
+    width: 26px;
+    height: 26px;
+    border-width: 2px;
+    margin-left: 4px;
+    vertical-align: middle;
+    cursor: inherit;
+
+    &:hover {
+        transform: none;
+    }
+
+    .dice-icon {
+        width: 70%;
+        height: 70%;
+    }
+}
