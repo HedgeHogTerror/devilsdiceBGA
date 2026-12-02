@@ -113,7 +113,6 @@ export class GameObjectAnimator {
             }
 
             const sourceRect = sourceElement.getBoundingClientRect();
-            const targetRect = targetElement.getBoundingClientRect();
 
             // Create animated object
             const animatedObject = this.createAnimatedObject(config.type, config.face);
@@ -130,8 +129,15 @@ export class GameObjectAnimator {
             // Add to DOM
             document.body.appendChild(animatedObject);
 
-            // Trigger animation on next frame (allow browser to render initial position)
+            // Force a style/layout flush so the browser registers the start position. Without it the
+            // start and end styles can land in the same style recalc and the die jumps straight to the
+            // target (no visible movement) - whether that happens depends on unrelated layout work.
+            void animatedObject.offsetWidth;
+
+            // Trigger animation on next frame
             requestAnimationFrame(() => {
+                // Re-measure the target: layout may have shifted (e.g. a hand re-rendered) since the start
+                const targetRect = (this.getElement(config.target) ?? targetElement).getBoundingClientRect();
                 // Animate to target
                 animatedObject.style.left = `${targetRect.left + targetRect.width / 2}px`;
                 animatedObject.style.top = `${targetRect.top + targetRect.height / 2}px`;

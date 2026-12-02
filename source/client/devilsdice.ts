@@ -273,6 +273,33 @@ export default class DevilsDice extends (GameGui as any) {
     private enteringState_playerTurn(args: any): void {
         this.highlightCurrentPlayer();
         this.updateActionAvailability();
+        if (this['isCurrentPlayerActive']()) this.highlightActionPanel();
+    }
+
+    /**
+     * Your turn: outline the action-button column of the rules chart, glow 3 times, then fade away.
+     * Skipped when animations are off.
+     */
+    private highlightActionPanel(): void {
+        this.clearActionPanelHighlight();
+        if (!this.animationsActive()) return;
+
+        const rules = document.querySelector<HTMLElement>('#myactions .quick-rules');
+        if (!rules) return;
+
+        // Same geometry as the hotspots in createActionPanel (image 1890x1217, column x 71-680, rows y 180-1085)
+        const highlight = document.createElement('div');
+        highlight.id = 'action-turn-highlight';
+        highlight.style.left = `${(71 / 1890) * 100}%`;
+        highlight.style.width = `${((680 - 71) / 1890) * 100}%`;
+        highlight.style.top = `${(180 / 1217) * 100}%`;
+        highlight.style.height = `${((1085 - 180) / 1217) * 100}%`;
+        highlight.addEventListener('animationend', () => highlight.remove());
+        rules.appendChild(highlight);
+    }
+
+    private clearActionPanelHighlight(): void {
+        dom.byId('action-turn-highlight')?.remove();
     }
 
     private enteringState_challengeWindow(args: any): void {
@@ -587,6 +614,7 @@ export default class DevilsDice extends (GameGui as any) {
     // Satan's Steal picks its pool face during playerTurn
     private leavingState_playerTurn(): void {
         this.hideDiceOverflowDialog();
+        this.clearActionPanelHighlight();
     }
 
     ///////////////////////////////////////////////////
@@ -1229,7 +1257,6 @@ export default class DevilsDice extends (GameGui as any) {
 
         const gamedatas = this['gamedatas'] as GameData;
         const players = gamedatas.players;
-        const playerCount = Object.keys(players).length;
         const currentPlayerId = this['player_id'];
 
         // Build action panel HTML
@@ -1243,43 +1270,54 @@ export default class DevilsDice extends (GameGui as any) {
             </div>
         `;
 
-        // Build circular layout HTML with player positions
-        let playerPositionsHTML = '';
-        let playerIndex = 0;
-
-        // Sort players to put current player first
-        const sortedPlayers = Object.values(players).sort((a, b) => {
-            if (a.id === currentPlayerId) return -1;
-            if (b.id === currentPlayerId) return 1;
-            return 0;
-        });
-
-        sortedPlayers.forEach((player) => {
-            const isCurrentPlayer = player.id === currentPlayerId;
-            const playerClass = isCurrentPlayer ? 'mine active' : '';
-
-            playerPositionsHTML += `
-                <div class="oncircle player-${playerIndex}">
-                    <div id="placemat_${player.id}" class="placemat player-${playerIndex} ${playerClass}"
-                         style="color: #${player.color}" data-player="${player.id}">
-                        <div class="playerhead">
-                            <div id="balloon_${player.id}" class="balloon"></div>
-                            <div id="wealth_${player.id}" class="wealth"></div>
-                            <div class="player-name">${player.name}</div>
-                        </div>
-                        <div id="dice_${player.id}" class="dice"></div>
+        // The current player's placemat sits under the rules chart; everyone else goes around the circle
+        // (spectators have no placemat of their own, so all players go around the circle)
+        const placematHTML = (player: (typeof players)[number], index: number | null): string => {
+            const isCurrentPlayer = player.id == currentPlayerId;
+            const classes = ['placemat', index === null ? '' : `player-${index}`, isCurrentPlayer ? 'mine active' : ''].join(' ');
+            return `
+                <div id="placemat_${player.id}" class="${classes}"
+                     style="color: #${player.color}" data-player="${player.id}">
+                    <div class="playerhead">
+                        <div id="balloon_${player.id}" class="balloon"></div>
+                        <div id="wealth_${player.id}" class="wealth"></div>
+                        <div class="player-name">${player.name}</div>
                     </div>
+                    <div id="dice_${player.id}" class="dice"></div>
                 </div>
             `;
-            playerIndex++;
+        };
+
+        const myPlayer = Object.values(players).find((player) => player.id == currentPlayerId);
+        // BGA's playerorder starts at the current player, so the ring runs in turn order clockwise from the top
+        const turnOrder: string[] = ((gamedatas as any).playerorder || []).map(String);
+        const orderOf = (id: number | string) => {
+            const index = turnOrder.indexOf(String(id));
+            return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+        };
+        const otherPlayers = Object.values(players)
+            .filter((player) => player.id != currentPlayerId)
+            .sort((a, b) => orderOf(a.id) - orderOf(b.id));
+        const ringCount = otherPlayers.length;
+
+        let playerPositionsHTML = '';
+        otherPlayers.forEach((player, index) => {
+            playerPositionsHTML += `<div class="oncircle player-${index}">${placematHTML(player, index)}</div>`;
         });
+
+        const playerColumnHTML = `
+            <div id="player-column">
+                ${actionPanelHTML}
+                ${myPlayer ? `<div id="my-placemat-area">${placematHTML(myPlayer, null)}</div>` : ''}
+            </div>
+        `;
 
         const circleHTML = `
             <div id="circle-wrapper">
                 <div id="bank">
                     <img src="${g_gamethemeurl}img/bag.png" alt="Bank" class="bank-image" />
                 </div>
-                <div id="circle" class="circle-${playerCount}">
+                <div id="circle" class="circle-${ringCount}">
                     <div class="oncircle satans-pool-wrapper">
                         <span class="satans-pool-title">${_("Satan's Pool")}</span>
                         <div id="satans-pool-deck" data-deck="satans-pool">
@@ -1297,7 +1335,7 @@ export default class DevilsDice extends (GameGui as any) {
             'beforeend',
             `
             <div id="game-wrap">
-                ${actionPanelHTML}
+                ${playerColumnHTML}
                 ${circleHTML}
             </div>
             `

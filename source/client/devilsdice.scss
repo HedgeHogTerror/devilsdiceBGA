@@ -37,15 +37,60 @@ $pool-slots: (
     justify-content: center;
 }
 
-/* Action panel: the quick rules chart, with clickable hotspots over each action name */
-#myactions {
+/* Left column: the rules chart with the current player's placemat beneath it */
+#player-column {
     flex: 0 1 560px;
     min-width: 380px;
     position: sticky;
     top: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+}
+
+#my-placemat-area {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding-top: 40px; // room for the response bubble above the placemat
+}
+
+/* Action panel: the quick rules chart, with clickable hotspots over each action name */
+#myactions {
+    width: 100%;
     border-radius: 12px;
     overflow: hidden;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+// Your turn: outline around the action buttons that glows 3 times, then fades out
+#action-turn-highlight {
+    position: absolute;
+    z-index: 5;
+    border: 3px solid #f39c12;
+    border-radius: 8px;
+    box-sizing: border-box;
+    pointer-events: none;
+    opacity: 0;
+    animation: action-turn-glow 0.8s ease-in-out 3 forwards;
+}
+
+@keyframes action-turn-glow {
+    0% {
+        opacity: 0;
+        box-shadow: 0 0 0 0 rgba(243, 156, 18, 0);
+    }
+    50% {
+        opacity: 1;
+        box-shadow:
+            0 0 18px 4px rgba(243, 156, 18, 0.85),
+            inset 0 0 12px 2px rgba(243, 156, 18, 0.5);
+    }
+    100% {
+        opacity: 0;
+        box-shadow: 0 0 0 0 rgba(243, 156, 18, 0);
+    }
 }
 
 .quick-rules {
@@ -156,11 +201,12 @@ $pool-slots: (
     }
 }
 
-/* Player positioning around the circle (--ring-radius from the centre), counter-rotated so
-   placemats stay upright. Transforms go on .placemat, not the .oncircle parent. */
-@for $count from 2 through 6 {
+/* Other players spaced evenly around the circle (--ring-radius from the centre), starting at the
+   top and going clockwise; counter-rotated so placemats stay upright.
+   circle-N = number of players on the ring (6 only for spectators). Transforms go on .placemat. */
+@for $count from 1 through 6 {
     @for $i from 0 to $count {
-        $angle: math.div(360deg, $count) * $i;
+        $angle: -90deg + math.div(360deg, $count) * $i;
         .circle-#{$count} .player-#{$i} .placemat {
             transform: rotate($angle) translate(var(--ring-radius)) rotate(-$angle) translate(-50%, -50%);
         }
@@ -628,9 +674,11 @@ $pool-slots: (
         gap: 20px;
     }
 
-    #myactions {
+    #player-column {
+        flex: none;
         width: 100%;
         max-width: 560px;
+        min-width: 0;
         position: static;
         margin: 0 auto;
     }
